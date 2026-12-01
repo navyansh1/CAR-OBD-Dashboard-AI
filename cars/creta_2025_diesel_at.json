@@ -1,0 +1,21 @@
+{
+  "id": "creta_2025_diesel_at",
+  "make": "Hyundai",
+  "short": "Creta 2025 Diesel",
+  "logo": "hyundai",
+  "name": "Hyundai Creta 2025 1.5 CRDi AT",
+  "variant": "1.5 U2 CRDi Diesel 6AT",
+  "year": 2025,
+  "engine": "U2 CRDi 1.5 Diesel, 1493 cc, 4 cylinders, 16 valves, 116 PS",
+  "fuel_tank": "50 litres",
+  "displacement_l": 1.493,
+  "volumetric_efficiency": 0.85,
+  "fuel_price": 92.0,
+  "currency": "INR",
+  "match": {},
+  "source": "2025 Hyundai Creta India specifications; ECU identification pending",
+  "transmission": "6-speed automatic",
+  "fuel_type": "Diesel",
+  "obd_protocol": "Auto-detect",
+  "ecu_calibration": null
+}

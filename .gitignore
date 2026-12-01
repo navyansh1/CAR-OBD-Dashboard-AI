@@ -1,6 +1,31 @@
+# Local environment, secrets and certificates
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+
 .venv/
 __pycache__/
 logs/
 OBD Bridge.app/
 cars/active.txt
 .DS_Store
+
+# Local HTTPS certificates and private keys
+certificates/
+
+# Local backups
+backups/
+*.bak
+*.backup
+*.original
+*.phase1-backup
+
+# Personal vehicle trip data
+sample_data/creta_2025_diesel_at/trips/
+sample_data/creta_2025_diesel_at/

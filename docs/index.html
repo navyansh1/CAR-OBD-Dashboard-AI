@@ -270,22 +270,12 @@ footer a:hover{color:var(--ink)}
     <div class="note"><b>The macOS Bluetooth bug, fixed.</b> On Apple Silicon Macs, once a program closes a Bluetooth serial port, it never passes data again until Bluetooth restarts. OBD Bridge talks to the adapter directly through Apple's IOBluetooth, keeps the link open, and repairs it on its own when it drops.</div>
   </section>
 
-  <section id="ai">
-    <div class="kicker">Bring your own AI</div>
-    <h2>Works with any AI assistant.</h2>
-    <p class="lead">Nothing is tied to one model. Everything the dashboard knows is plain JSON on your Mac, so any assistant can read it, and any AI coding tool can extend it.</p>
-    <div class="chips"><span class="chip">Claude</span><span class="chip">ChatGPT</span><span class="chip">Cursor</span><span class="chip">Antigravity</span><span class="chip">Gemini</span><span class="chip">Copilot</span></div>
-    <div class="code-grid">
-      <div><h3>Ask about your car</h3><pre><button class="copy">Copy</button><span class="c"># live values, health, computers, decoded fields</span>
-curl http://127.0.0.1:8327/api/state
-
-<span class="c"># every saved trip</span>
-curl http://127.0.0.1:8327/api/trips</pre></div>
-      <div><h3>Then ask</h3><pre><span class="c">›</span> Is anything wrong with my engine?
-<span class="c">›</span> Why was my last trip's mileage low?
-<span class="c">›</span> Add a profile for my car and a
-  gauge for oil temperature.</pre></div>
-    </div>
+  <section id="privacy">
+    <div class="kicker">Private by default</div>
+    <h2>Your vehicle data stays on your Mac.</h2>
+    <p class="lead">The dashboard runs locally and does not include an AI assistant, autonomous agent, cloud inference service or telemetry upload integration.</p>
+    <div class="note"><b>Network safety.</b> The dashboard binds to 127.0.0.1 by default. The optional LAN host mode has no login in this version. Do not use it on public or untrusted Wi-Fi, do not port-forward it, and do not expose it to the internet. HTTPS encrypts traffic but does not add authentication.</div>
+    <div class="note"><b>Read-only diagnostics.</b> The scanner is intended for read-only vehicle diagnostics. It does not send ECU write, reset, clear-code, unlock or actuator-control routines. Use it only while the vehicle is parked.</div>
   </section>
 
   <section id="start">

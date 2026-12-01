@@ -20,7 +20,7 @@ What it collects
 
 Never sent: Mode 04 (clear codes / reset monitors) or anything else that writes to the car.
 """
-import argparse, csv, json, logging, math, os, queue, random, re, socket, threading, time, traceback
+import argparse, csv, json, logging, math, os, queue, random, re, socket, threading, time, traceback, ssl
 from collections import deque
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -1737,6 +1737,9 @@ def main():
     ap.add_argument("--port", default="socket://127.0.0.1:35000", help="adapter: socket://host:port (bridge) or /dev/cu.*")
     ap.add_argument("--baud", type=int, default=38400)
     ap.add_argument("--http", type=int, default=8327)
+    ap.add_argument("--https", action="store_true", help="serve dashboard over HTTPS")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="dashboard bind address (127.0.0.1 local only; 0.0.0.0 LAN)")
     ap.add_argument("--demo", action="store_true", help="fake data, no car needed")
     ap.add_argument("--replay", nargs="?", const=os.path.join(HERE, "sample_data"), default=None,
                     help="play back recorded drives from this folder (default: sample_data/)")
@@ -1756,9 +1759,17 @@ def main():
     else:
         READER = DemoReader(STATE) if a.demo else CarReader(STATE, a.port, a.baud)
     READER.start()
-    srv = ThreadingHTTPServer(("127.0.0.1", a.http), Handler)
+    srv = ThreadingHTTPServer((a.host, a.http), Handler)
+    if a.https:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(
+            os.path.join(HERE, "certificates", "server.crt"),
+            os.path.join(HERE, "certificates", "server.key"),
+        )
+        srv.socket = context.wrap_socket(srv.socket, server_side=True)
     srv.daemon_threads = True
-    print(f"OBD Live dashboard: http://127.0.0.1:{a.http}  (source: {'replay of ' + a.replay if a.replay else 'demo' if a.demo else a.port})", flush=True)
+    scheme = "https" if a.https else "http"
+    print(f"OBD Live dashboard: {scheme}://127.0.0.1:{a.http}  (source: {'replay of ' + a.replay if a.replay else 'demo' if a.demo else a.port})", flush=True)
     srv.serve_forever()
 
 

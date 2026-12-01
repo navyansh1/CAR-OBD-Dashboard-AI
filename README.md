@@ -2,11 +2,10 @@
 
 # CAR OBD Dashboard AI
 
-**Plug a ₹500 ELM327 Bluetooth scanner into your car, and see everything its computers know: live, in plain English, on your Mac.**
+**A read-only personal vehicle diagnostics dashboard for ELM327 Bluetooth adapters on macOS.**
 
-Live gauges · health check · per-cylinder misfires · mileage and trip cost · past-trip replays ·
-and a reverse-engineering lab that cracks the manufacturer's **hidden** engine data.
-Works with any AI assistant: Claude, ChatGPT, Cursor, Antigravity, Gemini.
+Live gauges · health checks · per-cylinder misfires · mileage and trip cost · past-trip replays ·
+and manufacturer-specific diagnostic data exploration.
 
 **macOS (Apple Silicon)** · **Python 3.11+** · **any ELM327 Bluetooth adapter** · **read-only, never writes to the car**
 
@@ -17,9 +16,11 @@ Works with any AI assistant: Claude, ChatGPT, Cursor, Antigravity, Gemini.
   <img alt="Live dashboard: engine speed and road speed gauges, engine temperature, battery, cylinder health and Hyundai hidden data" src="docs/screenshots/hero-dark.png">
 </picture>
 
-<sub>A real recorded drive of a 2015 Hyundai Creta, played back with <code>./start.sh --replay</code>.</sub>
+<sub>A sample drive can be replayed locally with <code>./start.sh --replay</code>.</sub>
 
 </div>
+
+> **Personal project / fork:** This repository is a personal fork of [Navyansh Kothari's original CAR OBD Dashboard AI](https://github.com/navyansh1/CAR-OBD-Dashboard-AI). The upstream project, its original code and attribution remain credited below. My current fork-specific contribution is a Hyundai Creta 2025 1.5 CRDi Diesel 6AT profile and optional local HTTPS/LAN hosting. This is not an employer project or an official Hyundai product.
 
 ---
 
@@ -42,7 +43,7 @@ It was built and tested on two real cars: a **2015 Hyundai Creta 1.6 petrol** an
 | **Mileage & trip** | Live km/L, trip average, fuel used, **trip cost in ₹**, money spent idling, 0–60 / 0–100 timers, fill-up calibration |
 | **Past trips** | Every trip saved with second-by-second charts (speed, rpm, fuel burn, load, throttle, spark timing), synced crosshair with exact timestamps, highlights |
 | **My car** | VIN decode, ECU software and calibration, body-computer build date, every computer that answered on the CAN bus |
-| **Hidden data lab** | Correlates the manufacturer's undocumented data blocks against known values to identify fields and their formulas, plus a **switch finder** that shows which bit flips when you press the brake |
+| **Manufacturer-specific data exploration** | Correlates read-only manufacturer data blocks against known values to explore fields and their formulas, plus a switch finder for local diagnostic analysis |
 | **Under the hood** | Every raw number, full module replies, decoding math, the live conversation with the car, a passive CAN monitor |
 | **Two cars, one dashboard** | Car profiles with auto-detection (Hyundai Creta, Suzuki Swift), separate trips and data per car |
 | **Self-healing Bluetooth** | A tiny macOS bridge app that survives the macOS Bluetooth serial bug and repairs dropped links in 3–7 seconds |
@@ -132,19 +133,15 @@ Bluetooth. A bare Python process gets killed.
 - No data-ID probing on ABS, airbag, steering or radar modules (brute-force scans have been reported to store ESC faults on Kia cars). Those modules only get identity and fault-code reads.
 - **Parked mode:** when the car stops answering, the dashboard stops talking to the car entirely and only reads battery voltage from the adapter, so the car's computers can go to sleep. Unplug the adapter if you park for more than a few days: cheap adapters draw power continuously.
 
-## Works with any AI assistant
+## Network, privacy and safety
 
-Nothing here is tied to one AI. Use it with **Claude, ChatGPT, Cursor, Antigravity, Gemini, Copilot**,
-or whatever you prefer:
-
-- **Ask about your car.** While the dashboard runs, everything it knows is plain JSON on your Mac:
-  `http://127.0.0.1:8327/api/state` (live values, health, computers, decoded fields) and
-  `http://127.0.0.1:8327/api/trips` (saved trips). Point your assistant or agent at those URLs, or paste
-  the JSON, and ask things like *"Is anything wrong with my engine?"* or *"Why was my last trip's mileage low?"*
-- **Extend it.** It's a small, dependency-light Python + single-HTML project. Open the folder in any AI
-  coding tool and ask it to add a car profile, a new gauge, or decoding for your car's hidden data.
-- **Analyse your drives.** Every value is logged to `logs/drive-*.csv` and every trip to
-  `logs/<car>/trips/*.json`, ready for any AI or spreadsheet.
+- This fork does not include an AI agent, autonomous assistant, cloud inference integration, or telemetry upload service.
+- The dashboard binds to `127.0.0.1` by default. Keep this default for normal use; it limits access to the Mac running the dashboard.
+- The optional `--host` setting can expose the dashboard to other devices on your local network. That mode has **no user login or access control** in this version. Do not use it on public or untrusted Wi-Fi, do not port-forward it, and do not expose it to the internet.
+- The optional HTTPS mode encrypts the connection but does not add authentication. It is not a substitute for access control.
+- The local dashboard API contains live vehicle diagnostics and trip telemetry. Treat it as private data.
+- The diagnostic scanner is intended to remain read-only. It restricts manufacturer requests to the documented read-only service allowlist and does not send ECU write, reset, clear-code, unlock or actuator-control routines.
+- Use the dashboard while the vehicle is parked. This project is an experimental personal tool, not a replacement for qualified vehicle diagnostics.
 
 ## Adding your car
 
