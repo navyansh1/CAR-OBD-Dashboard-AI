@@ -270,8 +270,8 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.i:focus-visible,nav
 <body>
 <header>
   <div class="wrap bar">
-    <svg class="logo" id="logoHyundai" viewBox="0 0 64 40" role="img" aria-label="Hyundai"><ellipse cx="32" cy="20" rx="29.5" ry="17.5" fill="none" stroke="currentColor" stroke-width="3"/>
-      <path d="M19.5 8.6 24.6 8.2 20.4 31.8 15.3 31.4Z M44.4 8.2 49.5 8.6 44.7 31.4 39.6 31.8Z M22.3 21.2 43.6 17.2 43 20.4 21.7 24.6Z" fill="currentColor"/></svg><svg class="logo" id="logoSuzuki" viewBox="0 0 64 40" role="img" aria-label="Suzuki" hidden><path d="M44 5H24L13 15l13 6-12 14h26l11-10-13-6z" fill="none" stroke="currentColor" stroke-width="0"/><path d="M45.5 4.5H25.2L12.6 15.4 34.8 22.1 26 28.3h-8.4l-4.6 7.2h20.3l12.6-10.9-22.2-6.7 8.8-6.2h8.4z" fill="currentColor"/></svg>
+    <svg class="logo" id="logoHyundai" data-logo="hyundai" viewBox="0 0 64 40" role="img" aria-label="Hyundai"><ellipse cx="32" cy="20" rx="29.5" ry="17.5" fill="none" stroke="currentColor" stroke-width="3"/>
+      <path d="M19.5 8.6 24.6 8.2 20.4 31.8 15.3 31.4Z M44.4 8.2 49.5 8.6 44.7 31.4 39.6 31.8Z M22.3 21.2 43.6 17.2 43 20.4 21.7 24.6Z" fill="currentColor"/></svg><svg class="logo" id="logoSuzuki" data-logo="suzuki" viewBox="0 0 64 40" role="img" aria-label="Suzuki" hidden><path d="M44 5H24L13 15l13 6-12 14h26l11-10-13-6z" fill="none" stroke="currentColor" stroke-width="0"/><path d="M45.5 4.5H25.2L12.6 15.4 34.8 22.1 26 28.3h-8.4l-4.6 7.2h20.3l12.6-10.9-22.2-6.7 8.8-6.2h8.4z" fill="currentColor"/></svg><svg class="logo" id="logoMahindra" data-logo="mahindra" viewBox="0 0 64 40" role="img" aria-label="Mahindra" hidden><path d="M9 34 21.5 7 32 25.5 42.5 7 55 34" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linejoin="miter" stroke-linecap="square"/></svg>
     <div class="brand"><b id="carName">Car Live</b><span id="carSub">Live data from the car's computers</span></div>
     <div class="pill"><span class="dot" id="dot"></span><span id="connText">Starting</span></div>
     <select class="btn" id="carSel" title="Switch car profile" aria-label="Car profile"></select>
@@ -319,7 +319,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,.i:focus-visible,nav
 
   <!-- TRIP -->
   <section class="pane" id="pane-trip">
-    <div class="toolbar"><span class="hint" id="tripSince"></span><span class="spacer"></span><button class="btn" id="tripReset" hidden>Start a new trip</button></div>
+    <div class="toolbar"><span class="hint" id="tripSince"></span><span class="spacer"></span><div class="subnav" id="fuelSel" role="group" aria-label="Fuel in the tank" style="margin:0" hidden></div><button class="btn" id="tripReset" hidden>Start a new trip</button></div>
     <div class="trip-hero" id="tripHero"></div>
     <div class="trip-grid" id="tripGrid"></div>
     <div class="card panel" style="margin-top:14px"><h3>Where the time went <button class="i" data-info="timesplit"></button></h3><div id="tripSplit"></div></div>
@@ -479,11 +479,25 @@ const F = {
   ACCELERATOR_POS_E:{label:"Accelerator pedal sensor 2", more:true, info:"The pedal also has two sensors for safety. This one should match the first."},
   THROTTLE_ACTUATOR:{label:"Throttle motor command", more:true, info:"How far the engine computer is telling the electric throttle motor to open."},
   FUEL_LEVEL:{label:"Fuel level (not reported)", more:true, info:"This car doesn't share its fuel gauge over standard OBD, so this reads 0."},
+  FUEL_RAIL_PRESSURE_DIRECT:{label:"Fuel injection pressure", group:"Fuel & air", info:"Pressure in the fuel rail that feeds the injectors. On a direct-injection engine the injectors spray petrol straight into the cylinders, so a high-pressure pump driven by the engine raises it far above an ordinary fuel pump's.", normal:"Lowest at idle and rising with load. A reading that can't keep up under hard acceleration points to the high-pressure pump."},
 };
+// Car-specific wording, applied once the car profile is known (a car change reloads the page).
+function applyProfile(p){
+  const red = p.redline || 6500, max = p.rpm_max || 7000;
+  buildGauge($("g-rpm"), {key:"RPM", label:"Engine speed", unit:"rpm", max, major:Math.round(max / 1000), red, tickLabel:v => v/1000});
+  if (p.redline) F.RPM.normal = `About 650–850 rpm at idle once warm. This engine's red zone starts at ${p.redline.toLocaleString()} rpm.`;
+  if (p.turbo){
+    F.INTAKE_PRESSURE.info = "Air pressure inside the engine's intake, after the turbocharger. At idle the throttle is nearly closed, so the engine 'sucks' and the pressure is low. Under load the turbo pushes it above outside air pressure: that extra is the boost.";
+    F.INTAKE_PRESSURE.normal = "About 30–45 kPa at idle, around outside air pressure (about 100 kPa) at light throttle, well above it when the turbo is boosting. Standard OBD tops out at 255 kPa.";
+    F.ENGINE_LOAD.normal = "15–30% at idle, close to 100% with your foot flat on the pedal. A turbo engine reaches high load at low rpm.";
+    INFO.mileage.d = "Kilometres per litre, estimated from how much air the engine breathes (intake pressure × engine speed ÷ air temperature). Intake pressure includes the turbo's boost, so the estimate follows it. Petrol engines burn a fixed ratio of air to fuel, so air in tells you fuel used.";
+  }
+}
 const DERIVED = {
   AFR_MEASURED:{label:"Measured air-fuel ratio", info:"Kilograms of air per kilogram of petrol actually being burned right now, from the wideband sensor. 14.7 is perfect."},
   AFR_COMMANDED:{label:"Air-fuel ratio", info:"Kilograms of air for every kilogram of petrol the engine is aiming for. 14.7 is perfect."},
   MANIFOLD_VACUUM:{label:"Engine vacuum", info:"How hard the engine is 'sucking' on the intake: outside pressure minus intake pressure. High at idle, near zero at full throttle."},
+  BOOST_PRESSURE:{label:"Turbo boost", info:"Intake pressure minus outside air pressure. Below zero the engine is sucking air in through a partly closed throttle (idle, cruising); above zero the turbocharger is pushing extra air in. 1 bar is about 14.5 psi. Standard OBD can't report intake pressure above 255 kPa, so very hard acceleration may read flat at the top."},
   TOTAL_FUEL_TRIM_1:{label:"Total fuel correction", info:"Instant plus learned fuel correction together. Within ±10% means the fuel system is healthy."},
   FUEL_FLOW_EST:{label:"Fuel flow (estimate)", info:"Estimated petrol use per hour."},
   ECONOMY_EST:{label:"Fuel economy (estimate)", info:"Estimated kilometres per litre right now."},
@@ -946,6 +960,11 @@ function renderCyls(el, s){
 
 // ------------------------------------------------------------------ trip & mileage
 $("tripReset").onclick = async () => { await fetch("/api/trip/reset", {method:"POST"}); };
+$("fuelSel").onclick = async (e) => {
+  const b = e.target.closest("button[data-fuel]");
+  if (!b || b.classList.contains("on")) return;
+  await fetch("/api/fuel?id=" + encodeURIComponent(b.dataset.fuel), {method:"POST"});
+};
 $("tripBtn").onclick = async () => {
   const active = S && S.trip && S.trip.active;
   $("tripBtn").disabled = true;
@@ -963,7 +982,14 @@ function renderTrip(t){
   if (!t) return;
   const cur = t.currency || "", lp100 = t.avg_kmpl ? (100 / t.avg_kmpl).toFixed(1) : null;
   const how = t.method ? ` · fuel from ${t.method}` : "";
-  $("tripSince").textContent = (t.ended ? `Trip summary · ${dur(t.ended - t.started)} long · ended ${ago(t.ended)} · petrol at ${cur}${t.price}/L` : t.active ? `Trip running for ${dur(Date.now()/1000 - t.started)} · hidden-data decoding is on · petrol at ${cur}${t.price}/L` : `Counting since the dashboard started ${ago(t.started)} · press Start trip for a fresh trip · petrol at ${cur}${t.price}/L`) + how;
+  const fuel = `${t.fuel_name ? t.fuel_name + " petrol" : "petrol"} at ${cur}${t.price}/L`;
+  $("tripSince").textContent = (t.ended ? `Trip summary · ${dur(t.ended - t.started)} long · ended ${ago(t.ended)} · ${fuel}` : t.active ? `Trip running for ${dur(Date.now()/1000 - t.started)} · hidden-data decoding is on · ${fuel}` : `Counting since the dashboard started ${ago(t.started)} · press Start trip for a fresh trip · ${fuel}`) + how;
+  const opts = t.fuel_options || [], fkey = JSON.stringify([t.fuel_id, opts]);
+  if ($("fuelSel").dataset.key !== fkey){
+    $("fuelSel").dataset.key = fkey;
+    $("fuelSel").hidden = opts.length < 2;
+    $("fuelSel").innerHTML = opts.map(o => `<button data-fuel="${esc(o.id)}" class="${o.id === t.fuel_id ? "on" : ""}" aria-pressed="${o.id === t.fuel_id}" title="Price this trip at ${esc(o.name)} petrol">${esc(o.name)} · ${esc(cur)}${o.price.toFixed(2)}</button>`).join("");
+  }
   const big = (k, info, v, u, sub) => `<div class="card"><div class="k">${k} ${info ? ib(info) : ""}</div><div class="v">${v}<small>${u}</small></div><div class="s">${sub || ""}</div></div>`;
   $("tripHero").innerHTML =
     big("Mileage now", "mileage", t.kmpl_now != null ? t.kmpl_now.toFixed(1) : (t.lph != null ? "idle" : "—"), t.kmpl_now != null ? "km/L" : "", t.lph != null ? `burning ${t.lph.toFixed(1)} L per hour` : "") +
@@ -1033,7 +1059,7 @@ function renderTripDetail(){
     h.stops != null && ["Stop-and-go", `${h.stops} full stop${h.stops === 1 ? "" : "s"}`, ""],
   ].filter(Boolean);
   $("tripDetail").innerHTML = `<div class="th"><div><h3>${fmtDate(d.started)}, ${fmtTime(d.started)}</h3><div class="sub">${dur(d.ended - d.started)} · ${fmtTime(d.started)} to ${fmtTime(d.ended)}</div></div></div>
-    <div class="ttiles">${tile("Distance", (s.distance_km ?? 0).toFixed(1), "km")}${tile("Fuel", s.fuel_l != null ? (s.fuel_l < 1 ? Math.round(s.fuel_l * 1000) : s.fuel_l.toFixed(2)) : "—", s.fuel_l < 1 ? "ml" : "L")}${tile("Cost", cur + (s.cost != null ? Math.round(s.cost) : "—"), "")}${tile("Mileage", s.avg_kmpl != null ? s.avg_kmpl.toFixed(1) : "—", "km/L")}
+    <div class="ttiles">${tile("Distance", (s.distance_km ?? 0).toFixed(1), "km")}${tile("Fuel", s.fuel_l != null ? (s.fuel_l < 1 ? Math.round(s.fuel_l * 1000) : s.fuel_l.toFixed(2)) : "—", s.fuel_l < 1 ? "ml" : "L")}${tile(s.fuel_name ? `Cost · ${esc(s.fuel_name)}` : "Cost", cur + (s.cost != null ? Math.round(s.cost) : "—"), "")}${tile("Mileage", s.avg_kmpl != null ? s.avg_kmpl.toFixed(1) : "—", "km/L")}
       ${tile("Top speed", Math.round(s.max_speed || 0), "km/h")}${tile("Highest rpm", Math.round(s.max_rpm || 0).toLocaleString(), "")}${tile("Standing still", dur(s.idle_s || 0), "")}${tile("Moving", dur(s.moving_s || 0), "")}</div>
     <div class="card panel" style="margin-top:12px"><h3>The drive, second by second <span class="sub">hover or drag across any chart</span></h3><div id="charts">${CHARTS.map(c => `<div class="chart"><div class="ch">${c.label}<span data-read="${c.k}"></span></div><canvas data-k="${c.k}"></canvas></div>`).join("")}<div class="hint" id="chartTime" style="margin-top:8px"></div></div></div>
     <div class="cols" style="margin-top:12px"><div class="card panel"><h3>Highlights</h3><div class="list">${hl.map(x => `<div class="li"><div><div class="name">${esc(x[0])}</div>${x[2] ? `<div class="sub">${esc(x[2])}</div>` : ""}</div><span class="mono">${esc(x[1])}</span></div>`).join("")}</div></div>
@@ -1195,8 +1221,9 @@ let lastCarId = null;
 function renderBrand(s){
   const p = (s.vehicle && s.vehicle.profile) || {};
   if (p.id && lastCarId && p.id !== lastCarId){ location.reload(); return; }      // car changed (auto-detected)
+  if (p.id && !lastCarId) applyProfile(p);
   if (p.id){ lastCarId = p.id; if ($("carSel").value !== p.id && carsLoaded) $("carSel").value = p.id; }
-  $("logoHyundai").toggleAttribute("hidden", p.logo !== "hyundai"); $("logoSuzuki").toggleAttribute("hidden", p.logo !== "suzuki");
+  document.querySelectorAll("svg.logo[data-logo]").forEach(e => e.toggleAttribute("hidden", e.dataset.logo !== p.logo));
   document.querySelectorAll(".mk").forEach(e => e.textContent = p.make || "Maker");
   document.querySelectorAll(".car").forEach(e => e.textContent = p.short || "car");
   if (p.name){ $("carName").textContent = p.name + " Live"; document.title = p.name + " Live"; $("carSub").textContent = [p.variant, p.year].filter(Boolean).join(" · ") + " · live from the car's computers"; }

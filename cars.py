@@ -53,7 +53,8 @@ def car_dir(cid=None):
 
 
 def match(vin=None, cal_ids=()):
-    """Which profile does this car look like? VIN first, then calibration-number prefix."""
+    """Which profile does this car look like? Exact VIN first, then calibration-number prefix,
+    then VIN prefix (the first three VIN letters name the maker, e.g. MA1 = Mahindra)."""
     for cid in ids():
         m = load(cid).get("match", {})
         if vin and m.get("vin") == vin:
@@ -61,6 +62,10 @@ def match(vin=None, cal_ids=()):
     for cid in ids():
         m = load(cid).get("match", {})
         if m.get("cal_prefix") and any((c or "").startswith(m["cal_prefix"]) for c in cal_ids or ()):
+            return cid
+    for cid in ids():
+        m = load(cid).get("match", {})
+        if vin and m.get("vin_prefix") and vin.upper().startswith(m["vin_prefix"].upper()):
             return cid
     return None
 

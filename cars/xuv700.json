@@ -1,0 +1,29 @@
+{
+ "id": "xuv700",
+ "make": "Mahindra",
+ "short": "XUV700",
+ "logo": "mahindra",
+ "name": "Mahindra XUV700",
+ "variant": "AX7L 2.0 Petrol AT",
+ "engine": "mStallion 2.0 TGDi turbo-petrol · 1,997 cc · 4 cylinders · 200 PS / 380 N·m",
+ "transmission": "6-speed automatic",
+ "battery": "Not recorded",
+ "fuel_tank": "60 litres",
+ "fuel": "petrol",
+ "turbo": true,
+ "direct_injection": true,
+ "displacement_l": 1.997,
+ "volumetric_efficiency": 0.85,
+ "rpm_max": 7000,
+ "redline": 6000,
+ "fuel_options": [
+  {"id": "normal", "name": "Normal", "price": 111.68},
+  {"id": "xp95", "name": "XP95", "price": 120.37}
+ ],
+ "fuel_default": "normal",
+ "currency": "₹",
+ "match": {
+  "vin_prefix": "MA1"
+ },
+ "source": "Mahindra spec listings (1,997 cc, 200 PS, 380 N·m, 60 L tank); redline read from the owner's tachometer. Model year comes from the VIN."
+}

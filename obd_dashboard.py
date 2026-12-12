@@ -170,15 +170,16 @@ class State:
                 "status": self.status, "status_cycle": self.status_cycle, "dtcs": self.dtcs,
                 "freeze": self.freeze, "mode06": self.mode06, "mode06_updated": self.mode06_updated,
                 "supported": self.supported, "unknown": self.unknown, "sniff": self.sniff, "modules": self.modules, "re": self.re, "watch": self.watch,
-                "derived": derived(self.live), "trip": self.trip.snapshot(),
+                "derived": derived(self.live, (self.vehicle or {}).get("profile") or {}), "trip": self.trip.snapshot(),
             }
             if history:
                 d["history"] = {k: list(v) for k, v in self.history.items()}
             return json.dumps(d, default=str)
 
 
-def derived(live):
+def derived(live, profile=None):
     g = lambda n: (live.get(n) or {}).get("value")
+    turbo = bool((profile or {}).get("turbo"))
     out = []
     ml = g("O2_S1_LAMBDA")
     if ml is not None:
@@ -188,7 +189,10 @@ def derived(live):
         out.append({"name": "AFR_COMMANDED", "desc": "Commanded air-fuel ratio (petrol, λ × 14.7)", "value": round(lam * 14.7, 2), "unit": ":1"})
     mapk, baro = g("INTAKE_PRESSURE"), g("BAROMETRIC_PRESSURE")
     if mapk is not None and baro is not None:
-        out.append({"name": "MANIFOLD_VACUUM", "desc": "Manifold vacuum (baro − MAP)", "value": round(baro - mapk, 1), "unit": "kPa"})
+        if turbo:       # a turbo pushes intake pressure above outside air: show boost (negative = vacuum)
+            out.append({"name": "BOOST_PRESSURE", "desc": "Turbo boost (MAP − baro; below zero = vacuum)", "value": round((mapk - baro) / 100.0, 2), "unit": "bar"})
+        else:
+            out.append({"name": "MANIFOLD_VACUUM", "desc": "Manifold vacuum (baro − MAP)", "value": round(baro - mapk, 1), "unit": "kPa"})
     st, lt = g("SHORT_FUEL_TRIM_1"), g("LONG_FUEL_TRIM_1")
     if st is not None and lt is not None:
         out.append({"name": "TOTAL_FUEL_TRIM_1", "desc": "Total fuel trim bank 1 (short + long)", "value": round(st + lt, 2), "unit": "%"})
@@ -217,10 +221,43 @@ class Trip:
         self.car = cars.active_id()
         self.FILE = os.path.join(cars.car_dir(), "trip_last.json")
         self.FILL_FILE = os.path.join(cars.car_dir(), "fuel_calibration.json")
+        self.FUEL_FILE = os.path.join(cars.car_dir(), "fuel_choice.json")
+        # Optional named fuels with their own prices (e.g. normal and premium petrol). The choice is kept
+        # with the car's data in logs/, not in the tracked profile, so switching never edits cars/*.json.
+        self.fuel_options = [{"id": str(o["id"]), "name": str(o.get("name") or o["id"]), "price": float(o["price"])}
+                             for o in p.get("fuel_options") or [] if o.get("id") and o.get("price") is not None]
+        self.fuel_id = self.fuel_name = None
+        if self.fuel_options:
+            self.use_fuel(self.load_fuel_choice() or p.get("fuel_default"))
         self.fill = self.load_fill()
         self.fill_t = None
         self.fill_saved = 0
         self.reset()
+
+    # ---- fuel choice: which of the car's fuel options is in the tank, and so what a litre costs ----
+
+    def use_fuel(self, fid):
+        """Price fuel as this option. An unknown id (e.g. a stale saved choice) falls back to the first option."""
+        o = next((o for o in self.fuel_options if o["id"] == fid), self.fuel_options[0])
+        self.fuel_id, self.fuel_name, self.price = o["id"], o["name"], o["price"]
+
+    def set_fuel(self, fid):
+        """Switch fuel from the dashboard and remember it for the next start."""
+        if not any(o["id"] == fid for o in self.fuel_options):
+            raise ValueError(f"no fuel option {fid!r} for this car")
+        self.use_fuel(fid)
+        try:
+            with open(self.FUEL_FILE, "w") as f:
+                json.dump({"fuel": fid, "at": time.time()}, f)
+        except OSError as e:            # still priced correctly now; only the next start won't remember it
+            print(f"could not save the fuel choice ({e}); it will reset on the next start", flush=True)
+
+    def load_fuel_choice(self):
+        try:
+            with open(self.FUEL_FILE) as f:
+                return json.load(f).get("fuel")
+        except Exception:
+            return None
 
     # ---- fill-to-fill calibration: real litres pumped vs litres estimated since the last full tank ----
 
@@ -398,6 +435,7 @@ class Trip:
         d["cost"] = round(d["fuel_l"] * self.price, 2)
         d["currency"] = self.cur
         d["price"] = self.price
+        d["fuel_id"], d["fuel_name"], d["fuel_options"] = self.fuel_id, self.fuel_name, self.fuel_options
         d["avg_kmpl"] = round(d["distance_km"] / d["fuel_l"], 1) if d["fuel_l"] > 0.02 and d["distance_km"] > 0.2 else None
         d["fuel_l"] = round(d["fuel_l"], 3)
         d["distance_km"] = round(d["distance_km"], 2)
@@ -1015,7 +1053,7 @@ class CarReader(threading.Thread):
 
     def scanner(self):
         import hyundai
-        return hyundai.Scanner(self, log=lambda m: print(m, flush=True), make=car_profile().get("make", "Hyundai"))
+        return hyundai.Scanner(self, log=lambda m: print(m, flush=True), make=car_profile().get("make", ""))
 
     def scan_modules(self):
         import hyundai
@@ -1440,11 +1478,12 @@ class DemoReader(threading.Thread):
             s.supported = [{"mode": 1, "pid": i, "name": n, "desc": d, "polled": True, "note": ""} for i, (n, d, u) in enumerate(spec)]
             s.dtcs = {"stored": [], "pending": [], "permanent": [], "updated": time.time()}
         t0 = time.time()
+        boost = 90 if car_profile().get("turbo") else 0     # kPa above the NA curve at full pull
         while True:
             t = time.time() - t0
             rpm = 750 + 1800 * max(0, math.sin(t / 9)) + random.uniform(-20, 20)
             vals = {"RPM": rpm, "SPEED": max(0, 60 * math.sin(t / 9)), "ENGINE_LOAD": 20 + rpm / 120, "COOLANT_TEMP": 88,
-                    "INTAKE_TEMP": 45, "INTAKE_PRESSURE": 35 + rpm / 60, "TIMING_ADVANCE": 8 + 10 * math.sin(t / 3),
+                    "INTAKE_TEMP": 45, "INTAKE_PRESSURE": 35 + rpm / 60 + boost * max(0, math.sin(t / 9)), "TIMING_ADVANCE": 8 + 10 * math.sin(t / 3),
                     "THROTTLE_POS": 13 + 30 * max(0, math.sin(t / 9)), "SHORT_FUEL_TRIM_1": random.uniform(-4, 4),
                     "LONG_FUEL_TRIM_1": 3.1, "O2_B1S1": 0.45 + 0.4 * math.sin(t * 2.5), "O2_B1S2": 0.7,
                     "CONTROL_MODULE_VOLTAGE": 14.1 + random.uniform(-0.05, 0.05), "BAROMETRIC_PRESSURE": 100,
@@ -1699,6 +1738,17 @@ class Handler(BaseHTTPRequestHandler):
                 READER.switch_car(cid)
             except ValueError as e:
                 return self.send(400, json.dumps({"error": str(e)}))
+            return self.send(200, '{"ok":true}')
+        if u.path == "/api/fuel":
+            err = None
+            with STATE.lock:
+                try:
+                    STATE.trip.set_fuel(qs.get("id", [""])[0])
+                    STATE.bump()
+                except ValueError as e:
+                    err = str(e)
+            if err:
+                return self.send(400, json.dumps({"error": err}))
             return self.send(200, '{"ok":true}')
         if u.path == "/api/fill/start":
             with STATE.lock:

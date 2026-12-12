@@ -44,7 +44,7 @@ It was built and tested on two real cars: a **2015 Hyundai Creta 1.6 petrol** an
 | **My car** | VIN decode, ECU software and calibration, body-computer build date, every computer that answered on the CAN bus |
 | **Hidden data lab** | Correlates the manufacturer's undocumented data blocks against known values to identify fields and their formulas, plus a **switch finder** that shows which bit flips when you press the brake |
 | **Under the hood** | Every raw number, full module replies, decoding math, the live conversation with the car, a passive CAN monitor |
-| **Two cars, one dashboard** | Car profiles with auto-detection (Hyundai Creta, Suzuki Swift), separate trips and data per car |
+| **Several cars, one dashboard** | Car profiles with auto-detection (Hyundai Creta, Suzuki Swift, Mahindra XUV700), separate trips and data per car |
 | **Self-healing Bluetooth** | A tiny macOS bridge app that survives the macOS Bluetooth serial bug and repairs dropped links in 3–7 seconds |
 
 ## Screenshots
@@ -130,6 +130,7 @@ Bluetooth. A bare Python process gets killed.
 
 - Never sends Mode 04 (clear codes) or any UDS service that writes, resets, unlocks, controls outputs or runs routines (`10`, `11`, `14`, `27`, `28`, `2E`, `2F`, `31`). The scanner refuses anything except `22`, `21`, `1A`, `19`, `18` and `3E`.
 - No data-ID probing on ABS, airbag, steering or radar modules (brute-force scans have been reported to store ESC faults on Kia cars). Those modules only get identity and fault-code reads.
+- A make without its own address list is only scanned at the standard powertrain addresses: the engine (`7E0`), plus the gearbox (`7E1`) for Mahindra. Another maker's list is never reused, because on your car those addresses could belong to a driver-assist or stability-control computer.
 - **Parked mode:** when the car stops answering, the dashboard stops talking to the car entirely and only reads battery voltage from the adapter, so the car's computers can go to sleep. Unplug the adapter if you park for more than a few days: cheap adapters draw power continuously.
 
 ## Works with any AI assistant
@@ -159,9 +160,18 @@ Car profiles live in `cars/*.json`:
 }
 ```
 
-`match` lets the dashboard recognise the car by VIN or ECU calibration number and switch profiles
-automatically. Manufacturer definitions are in `hyundai_pids.json` and `suzuki_pids.json`; other
-makes work fine with standard OBD.
+`match` lets the dashboard recognise the car by VIN, ECU calibration number or VIN prefix
+(`{"vin_prefix": "MA1"}` matches any Mahindra) and switch profiles automatically. Manufacturer
+definitions are in `hyundai_pids.json` and `suzuki_pids.json`; other makes work fine with standard OBD.
+Mahindra publishes none, so the XUV700 profile relies on standard OBD plus the hidden-data lab.
+
+Optional keys:
+
+| Key | What it does |
+|---|---|
+| `turbo` | `true` shows turbo boost (bar) instead of engine vacuum, with turbo wording in the ⓘ notes |
+| `rpm_max`, `redline` | The rpm gauge's range and where its red zone starts (default 7,000 and 6,500) |
+| `fuel_options`, `fuel_default` | Named fuels with their own price, picked with a switch on the Mileage & trip screen, e.g. `[{"id": "normal", "name": "Normal", "price": 111.68}, {"id": "xp95", "name": "XP95", "price": 120.37}]`. Used instead of `fuel_price`; the choice is kept in `logs/<car>/` |
 
 ## Project layout
 
@@ -169,7 +179,7 @@ makes work fine with standard OBD.
 |---|---|
 | `obd_dashboard.py` | Reader, diagnostics, module scan, decoder, trips, switch finder, parked mode, replay, HTTP API |
 | `bt_bridge.py`, `bridge/` | Bluetooth bridge and the source of `OBD Bridge.app` (built by `setup.sh`) |
-| `hyundai.py` | Read-only manufacturer scanner (Hyundai and Suzuki) |
+| `hyundai.py` | Read-only manufacturer scanner (Hyundai/Kia and Suzuki definitions; a conservative address list for Mahindra and other makes) |
 | `re_learn.py`, `re_offline.py` | Hidden-data correlation decoder |
 | `trips.py` | Trip history, highlights, rebuilding trips from logs |
 | `cars.py`, `cars/` | Car profiles and auto-detection |

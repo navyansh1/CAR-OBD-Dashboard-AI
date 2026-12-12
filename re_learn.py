@@ -36,6 +36,16 @@ HYUNDAI = {"SPEED": [("u8", 1.250196, 0)], "RPM": [("u16le", 0.25, 0)], "INTAKE_
            "ENGINE_LOAD": [("u16le", 0.023438, 0)], "COOLANT_TEMP": [("u8", 0.75, -48)], "INTAKE_TEMP": [("u8", 0.75, -48)],
            "CONTROL_MODULE_VOLTAGE": [("u8", 0.068235, 0)], "BAROMETRIC_PRESSURE": [("u8", 0.5019608, 0)],
            "TIMING_ADVANCE": [("s8", 0.75, 0), ("s8", 0.5, 0)]}
+# Published scalings per maker. Only the active car's maker is used for snapping: a Hyundai scaling
+# snapped onto another maker's data would be reported as "the maker's own formula" when it isn't.
+MAKER_FORMULAS = {"Hyundai": HYUNDAI, "Kia": HYUNDAI}
+
+
+def maker_formulas():
+    import cars
+    return MAKER_FORMULAS.get(cars.active().get("make"), {})
+
+
 # A reference must move at least this much during the samples before any match counts;
 # otherwise tiny idle wobbles produce convincing-looking but meaningless fits.
 MIN_SPAN = {"RPM": 600, "SPEED": 15, "COOLANT_TEMP": 6, "INTAKE_TEMP": 6, "INTAKE_PRESSURE": 15, "THROTTLE_POS": 8,
@@ -47,8 +57,9 @@ MIN_SPAN = {"RPM": 600, "SPEED": 15, "COOLANT_TEMP": 6, "INTAKE_TEMP": 6, "INTAK
 
 
 class Learner:
-    def __init__(self, maxlen=1500, path=None):
+    def __init__(self, maxlen=1500, path=None, formulas=None):
         self.path = path or samples_file()
+        self.formulas = maker_formulas() if formulas is None else formulas
         self.samples = {}        # (hdr, req) -> deque[(t, bytes, {ref: value})]
         self.maxlen = maxlen
         self.result = {"blocks": [], "fields": [], "updated": None, "samples": 0}
@@ -165,7 +176,7 @@ class Learner:
                             for k in range(4):
                                 col = Xo[:, names.index((off + k, typ))]
                                 a4, c4 = np.polyfit(col, yo, 1)
-                                for ht, ha, hb in HYUNDAI.get(ref, []):
+                                for ht, ha, hb in self.formulas.get(ref, []):
                                     if ht == typ and 0.8 <= a4 / ha <= 1.25:
                                         a4, c4 = ha, hb
                                 raw_now = int(X[-1, names.index((off + k, typ))])
@@ -183,7 +194,7 @@ class Learner:
                     off, typ = names[j]
                     strong = abs(r[b]) >= (MIN_R if ok.sum() >= 25 else MIN_R_SMALL)
                     snapped = None
-                    for ht, ha, hb in HYUNDAI.get(ref, []):
+                    for ht, ha, hb in self.formulas.get(ref, []):
                         if ht == typ and ha and 0.8 <= a / ha <= 1.25:
                             snapped = (ha, hb)
                     if snapped:

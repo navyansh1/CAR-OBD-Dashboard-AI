@@ -131,6 +131,10 @@ def backfill(start, end, summary=None):
                 if start <= t <= end:
                     rows.append((t, name, float(val)))
     rows.sort()
+    import cars                                    # the active car's engine, as the live trip computer uses
+    p = cars.active()
+    disp = float(p.get("displacement_l", 1.6)) / 1000.0
+    ve = float(p.get("volumetric_efficiency", 0.85))
     cur = {}
     series = {k: [] for k in ["t"] + SERIES}
     nxt = start
@@ -140,7 +144,7 @@ def backfill(start, end, summary=None):
             series["t"].append(round(t, 1))
             for k in SERIES:
                 if k == "LPH":
-                    series[k].append(round(lph(cur.get("RPM"), cur.get("INTAKE_PRESSURE"), cur.get("INTAKE_TEMP"), cur.get("COMMANDED_EQUIV_RATIO")), 2))
+                    series[k].append(round(lph(cur.get("RPM"), cur.get("INTAKE_PRESSURE"), cur.get("INTAKE_TEMP"), cur.get("COMMANDED_EQUIV_RATIO"), disp, ve), 2))
                 else:
                     series[k].append(cur.get(k))
             nxt = t + 1.0

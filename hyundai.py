@@ -41,13 +41,17 @@ MODULES = [
     ("7B7", "Power seat / tailgate"),
 ]
 
+# Standard ISO 14229 identification identifiers: every UDS computer may answer these.
 UDS_ID = {
     "F187": "Spare part number", "F188": "ECU software number", "F189": "Software version",
     "F18A": "Supplier ID", "F18B": "Manufacture date", "F18C": "Serial number", "F190": "VIN",
     "F191": "Hardware number", "F192": "Supplier hardware number", "F193": "Supplier hardware version",
     "F194": "Supplier software number", "F195": "Supplier software version", "F197": "System name",
-    "F19E": "Diagnostic data file", "F1A0": "Hyundai ECU variant", "F100": "Hyundai ECU information",
+    "F19E": "Diagnostic data file",
 }
+# Maker-specific identifiers: only asked of the maker that defines them, so another maker's reply
+# can never be shown under the wrong label.
+UDS_ID_MAKER = {"Hyundai": {"F1A0": "Hyundai ECU variant", "F100": "Hyundai ECU information"}}
 KWP_ID = {
     "87": "Part number", "88": "Original part number", "89": "Hardware version", "8A": "Supplier",
     "8B": "Manufacture date", "8C": "Serial number", "90": "VIN", "91": "Hardware number",
@@ -72,11 +76,23 @@ NRC = {0x10: "general reject", 0x11: "service not supported", 0x12: "sub-functio
 
 # Per-make setup: which module addresses to try, which published definitions to use.
 SUZUKI_MODULES = [("7E0", "Engine control (ECM)")]
+# Mahindra publishes no diagnostic address map, and the XUV700 carries ADAS radar/camera, ESP and
+# airbag computers whose addresses are unknown. Only the two OBD-II powertrain addresses, which are
+# the same on every car (7E0 engine, 7E1 gearbox), are scanned; nothing else is guessed at.
+MAHINDRA_MODULES = [("7E0", "Engine control (ECM)"), ("7E1", "Transmission (TCU)")]
+ENGINE_ONLY = [("7E0", "Engine control (ECM)")]
 MAKES = {"Hyundai": {"modules": MODULES, "defs": "hyundai_pids.json"},
-         "Suzuki": {"modules": SUZUKI_MODULES, "defs": "suzuki_pids.json"}}
+         "Kia": {"modules": MODULES, "defs": "hyundai_pids.json", "uds_maker": "Hyundai"},
+         "Suzuki": {"modules": SUZUKI_MODULES, "defs": "suzuki_pids.json"},
+         "Mahindra": {"modules": MAHINDRA_MODULES, "defs": None}}
+# Any other make: engine computer only. Another maker's address map could point the scan at a
+# chassis or driver-assist computer that isn't on the SAFETY list.
+GENERIC = {"modules": ENGINE_ONLY, "defs": None}
 
 
 def load_defs(fname="hyundai_pids.json"):
+    if not fname:
+        return []
     try:
         with open(os.path.join(HERE, fname)) as f:
             return json.load(f)["pids"]
@@ -180,10 +196,11 @@ class Scanner:
     def __init__(self, link, log=lambda *_: None, make="Hyundai"):
         self.link = link
         self.log = log
-        cfg = MAKES.get(make, MAKES["Hyundai"])
+        cfg = MAKES.get(make, GENERIC)
         self.make = make
         self.modules = cfg["modules"]
         self.defs = load_defs(cfg["defs"])
+        self.uds_id = {**UDS_ID, **UDS_ID_MAKER.get(cfg.get("uds_maker", make), {})}
         for d in self.defs:
             d["_code"] = compile_eq(d.get("eq"))
         self.cur = None
@@ -235,7 +252,7 @@ class Scanner:
         self.log(f"module {hdr} ({name}) answers")
 
         uds_ok = True
-        for did, label in UDS_ID.items():
+        for did, label in self.uds_id.items():
             r = self.send("22" + did)
             if r and not r["ok"] and r["nrc"] in (0x11, 0x7F):
                 uds_ok = False
